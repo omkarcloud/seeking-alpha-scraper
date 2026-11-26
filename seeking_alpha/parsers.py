@@ -14,7 +14,7 @@ its subscribers (or for signed-in visitors) is null.
 """
 import re
 
-from scraper_utils.dates import iso_date, iso_day, iso_utc
+from scraper_utils.dates import epoch_utc, iso_date, iso_day, iso_utc
 from scraper_utils.text import clean, html_to_text, plain
 from scraper_utils.values import as_dict, as_list, g, number, to_int
 from seeking_alpha import refs
@@ -535,14 +535,20 @@ def _grade(value):
     return _GRADES[value - 1] if value is not None and 1 <= value <= len(_GRADES) else None
 
 
+def _rating(value):
+    """A rating on the site's 1 to 5 scale; the -1 it sends for "no rating" (an ETF's Wall Street rating) -> None."""
+    value = number(value)
+    return value if value is not None and value > 0 else None
+
+
 def _rating_row(item):
     a = as_dict(item.get("attributes"))
     ratings = as_dict(a.get("ratings"))
     return {
         "date": iso_day(a.get("asDate")),
-        "wall_street_rating": number(ratings.get("sellSideRating")),
-        "quant_rating": number(ratings.get("quantRating")),
-        "sa_analysts_rating": number(ratings.get("authorsRating")),
+        "wall_street_rating": _rating(ratings.get("sellSideRating")),
+        "quant_rating": _rating(ratings.get("quantRating")),
+        "sa_analysts_rating": _rating(ratings.get("authorsRating")),
         "is_locked": _flag(g(item, "meta", "is_locked")),
     }
 
@@ -579,6 +585,9 @@ def parse_rating_history(payload):
 
 # ---- symbols/metrics ----------------------------------------------------------------------
 
+_METRIC_DATES = ("div_pay_date", "last_div_date")     # the site sends these two as epoch seconds
+
+
 def parse_metrics(payload):
     """metrics -> {slug: {field: value}}."""
     fields = {str(item.get("id")): g(item, "attributes", "field") for item in as_list(as_dict(payload).get("included"))
@@ -592,10 +601,12 @@ def parse_metrics(payload):
         if not field or not slug:
             continue
         value = g(item, "attributes", "value")
-        if number(value) is not None:
+        if field in _METRIC_DATES:
+            value = iso_day(epoch_utc(value)) or iso_day(value)
+        elif number(value) is not None:
             value = number(value)
         elif isinstance(value, str):
-            value = iso_day(value) or clean(value)      # a date metric (div_pay_date, last_div_date)
+            value = clean(value)
         else:
             value = None
         found.setdefault(str(slug).lower(), {})[field] = value

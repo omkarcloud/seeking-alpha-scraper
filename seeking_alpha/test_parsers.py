@@ -264,11 +264,27 @@ def test_ratings_locked_and_open():
     assert len(history) == 50 and history[0]["date"] > history[-1]["date"] and history[0]["quant_rating"] is None
 
 
+def test_no_rating_is_none_not_minus_one():
+    # An ETF has no Wall Street rating: the site sends -1 (SPY, 2026-11-26).
+    payload = fixture("rating_periods_aapl")
+    payload["data"][0]["attributes"]["ratings"]["sellSideRating"] = -1
+    today = P.parse_rating_periods(payload)[0]
+    assert today["wall_street_rating"] is None
+    assert P.parse_rating_periods(fixture("rating_periods_aapl"))[0]["wall_street_rating"] > 0
+
+
 def test_metrics():
     found = P.parse_metrics(fixture("metrics_aapl_spy_all"))
     assert set(found) == {"aapl", "spy"}
     assert found["aapl"]["gross_margin"] == 48.7855 and "expense_ratio" in found["spy"]
     assert set(found["aapl"]) <= set(refs.METRIC_FIELDS) and set(found["spy"]) <= set(refs.METRIC_FIELDS)
+
+
+def test_metric_dates_are_days():
+    # The site sends div_pay_date and last_div_date as epoch seconds.
+    found = P.parse_metrics(fixture("metrics_aapl_spy_all"))
+    assert found["aapl"]["div_pay_date"] == "2026-11-16" and found["aapl"]["last_div_date"] == "2026-11-12"
+    assert found["spy"]["last_div_date"] == "2026-09-18"
 
 
 def test_ownership():
