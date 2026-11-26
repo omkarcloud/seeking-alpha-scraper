@@ -35,7 +35,7 @@ Seeking Alpha Scraper is a **free and open-source** scraper that gets you **unli
     "growth": [{ "since_year": 2025, "percent": 3.88349514563107 }]
   },
   "debt": { "debt_to_equity_percent": 84.2862, "total_debt_to_capital_percent": 45.7365 },
-  "content_counts": { "news": 8969, "analysis": 10684, "transcripts": 92, "press_releases": 386 }
+  "content_counts": { "news": 8969, "analysis": 10685, "transcripts": 92, "press_releases": 386 }
 }
 ```
 
